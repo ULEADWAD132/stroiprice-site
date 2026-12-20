@@ -60,17 +60,9 @@ DEFAULT_CATALOG.push(
   { id: "4522297", code: "4522297", name: "Плёнка гидроветрозащитная Новитекс А 1,6 × 31,25 м", category: "Паро- и гидроветрозащита", spec: "38 г/м²", price: 2644, unit: "рулон", status: "В наличии" }
 );
 
-const CATEGORY_DEFINITIONS = [
-  { group: "Теплоизоляция", name: "Каменная вата" },
-  { group: "Теплоизоляция", name: "XPS" },
-  { group: "Кровля", name: "Гибкая черепица" },
-  { group: "Кровля", name: "Рулонные кровельные материалы" },
-  { group: "Гидроизоляция", name: "Обмазочная гидроизоляция" },
-  { group: "Фасады", name: "Фасадная плитка" },
-  { group: "Листовые материалы", name: "ОСБ (OSB)" },
-  { group: "Плёнки и мембраны", name: "Паро- и гидроветрозащита" },
-  { group: "Готовые решения", name: "Строительные системы" }
-];
+const SOURCE_CATALOG = Array.isArray(window.STROIPRICE_IMPORTED_CATALOG) && window.STROIPRICE_IMPORTED_CATALOG.length
+  ? window.STROIPRICE_IMPORTED_CATALOG
+  : DEFAULT_CATALOG;
 
 const formatMoney = (value) => new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(Math.round(Number(value) || 0)) + " ₸";
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -79,11 +71,11 @@ const getSaved = (key, fallback) => {
 };
 const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 
-const CATALOG_VERSION = "nine-categories-2";
+const CATALOG_VERSION = "december-price-2026-full";
 // Номер продавца задан для готовой витрины. В кабинете его можно заменить.
 const DEFAULT_SELLER_PHONE = "77787787737";
 const catalogIsCurrent = getSaved("stroiprice-catalog-version", "") === CATALOG_VERSION;
-let catalog = catalogIsCurrent ? getSaved("stroiprice-catalog", clone(DEFAULT_CATALOG)) : clone(DEFAULT_CATALOG);
+let catalog = catalogIsCurrent ? getSaved("stroiprice-catalog", clone(SOURCE_CATALOG)) : clone(SOURCE_CATALOG);
 let basket = getSaved("stroiprice-basket", []);
 let selectedCategories = new Set();
 let favorites = new Set(getSaved("stroiprice-favorites", []));
@@ -114,9 +106,8 @@ function persist() {
 }
 
 function categoryMenu() {
-  const assigned = new Set(CATEGORY_DEFINITIONS.map(item => item.name));
-  const imported = [...new Set(catalog.map(item => item.category))].filter(category => !assigned.has(category));
-  return [...CATEGORY_DEFINITIONS, ...imported.map(name => ({ group: "Другие разделы", name }))];
+  const categories = catalog.map(item => ({ group: item.section || "Другие разделы", name: item.category || "Без категории" }));
+  return [...new Map(categories.map(item => [`${item.group}\u0000${item.name}`, item])).values()];
 }
 
 function filteredCatalog() {
@@ -161,7 +152,8 @@ function renderProducts() {
     return 0;
   });
   const shown = sorted.slice(0, visibleLimit);
-  el("#catalogMeta").textContent = `Показано: ${shown.length} из ${visible.length} · всего в прайсе ${catalog.length}`;
+  const sourceDate = window.STROIPRICE_CATALOG_META?.sourceDate;
+  el("#catalogMeta").textContent = `Показано: ${shown.length} из ${visible.length} · всего в прайсе ${catalog.length}${sourceDate ? ` · прайс от ${sourceDate}` : ""}`;
   productsGrid.innerHTML = shown.map(item => `
     <article class="product-card">
       <div class="product-topline"><span>Код ${escapeHTML(item.code || "—")}</span><span class="product-actions"><span class="status ${item.status === "В наличии" ? "" : "order"}">${escapeHTML(item.status || "Под заказ")}</span><button class="favorite-button ${favorites.has(item.id) ? "active" : ""}" type="button" data-favorite="${item.id}" aria-label="${favorites.has(item.id) ? "Убрать из избранного" : "Добавить в избранное"}" aria-pressed="${favorites.has(item.id)}">${favorites.has(item.id) ? "★" : "☆"}</button></span></div>
@@ -169,7 +161,7 @@ function renderProducts() {
       <h3>${escapeHTML(item.name)}</h3>
       <p class="product-spec">${escapeHTML(item.spec || "Характеристика уточняется")}</p>
       <div class="product-bottom">
-        <div><p class="price">${formatMoney(item.price)}</p><span class="unit">за ${escapeHTML(item.unit || "ед.")}</span></div>
+        <div><span class="price-label">Цена</span><p class="price">${formatMoney(item.price)}</p><span class="unit">за ${escapeHTML(item.unit || "ед.")}</span></div>
         <button class="add-button" type="button" data-add="${item.id}">В заявку</button>
       </div>
     </article>`).join("");

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Рабочий каталог строительных материалов с расчётом заказа и согласованием цены." />
+    <title>СтройПрайс — материалы и расчёт заказа</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="#top" aria-label="СтройПрайс — на главную">
+        <span class="brand-mark">СП</span>
+        <span>СТРОЙ<span>ПРАЙС</span></span>
+      </a>
+      <nav class="header-actions" aria-label="Основная навигация">
+        <a href="#catalog">Каталог</a>
+        <button class="button button-quiet favorite-link" id="favoritesButton" type="button" aria-pressed="false">Избранное <span id="favoritesCount">0</span></button>
+        <button class="button button-quiet" id="sellerModeButton" type="button">Кабинет продавца</button>
+        <button class="basket-link" id="openBasket" type="button" aria-label="Открыть заявку">
+          Заявка <span id="basketCount">0</span>
+        </button>
+      </nav>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">МАТЕРИАЛЫ ДЛЯ СТРОИТЕЛЬСТВА</p>
+          <h1>Выберите материалы.<br />Согласуйте удобную цену.</h1>
+          <p class="hero-description">Понятный каталог, расчёт стоимости по количеству и заявка напрямую продавцу без лишних звонков.</p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="#catalog">Открыть каталог</a>
+            <button class="button button-secondary" type="button" id="heroHowItWorks">Как это работает</button>
+          </div>
+          <div class="trust-row" aria-label="Преимущества">
+            <span>Актуальная цена</span><span>Расчёт суммы</span><span>Ответ в WhatsApp</span>
+          </div>
+        </div>
+        <img class="hero-image" src="assets/materials-banner.png" alt="Набор строительных материалов: утеплитель, мембрана, ОСП и сухая смесь" />
+      </section>
+
+      <section class="workflow" id="howItWorks" aria-labelledby="how-title">
+        <p class="eyebrow">ПРОСТОЙ ПОРЯДОК</p>
+        <h2 id="how-title">От материала до подтверждения</h2>
+        <div class="workflow-grid">
+          <article><strong>01</strong><h3>Выберите</h3><p>Найдите товар, укажите количество и добавьте его в заявку.</p></article>
+          <article><strong>02</strong><h3>Предложите цену</h3><p>При необходимости введите свою цену за единицу товара.</p></article>
+          <article><strong>03</strong><h3>Получите ответ</h3><p>Заявка с расчётом отправится продавцу в WhatsApp для подтверждения.</p></article>
+        </div>
+      </section>
+
+      <section class="catalog-section" id="catalog" aria-labelledby="catalog-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">КАТАЛОГ</p>
+            <h2 id="catalog-title">Материалы в наличии и под заказ</h2>
+          </div>
+          <p id="catalogMeta" class="catalog-meta"></p>
+        </div>
+        <div class="catalog-toolbar">
+          <label class="search-box" for="searchInput">
+            <span>Поиск</span>
+            <input id="searchInput" type="search" placeholder="Название, код или характеристика" autocomplete="off" />
+          </label>
+          <label class="sort-box" for="sortSelect"><span>Сортировка</span><select id="sortSelect"><option value="default">По релевантности</option><option value="price-asc">Сначала дешевле</option><option value="price-desc">Сначала дороже</option><option value="name">По названию А–Я</option></select></label>
+          <button class="button button-quiet mobile-filter" id="mobileFilterButton" type="button">Фильтр</button>
+        </div>
+        <div class="catalog-layout">
+          <aside class="filters" id="filters" aria-label="Фильтр товаров">
+            <p class="filter-label">Разделы каталога</p>
+            <p class="filter-hint">Можно выбрать несколько</p>
+            <div id="categoryFilters" class="category-filters"></div>
+            <label class="stock-toggle"><input type="checkbox" id="stockOnly" /> Только в наличии</label>
+            <button class="reset-filter" id="resetFilters" type="button">Сбросить фильтры</button>
+          </aside>
+          <div>
+            <div class="products-grid" id="productsGrid" aria-live="polite"></div>
+            <p class="empty-state" id="emptyState" hidden>По вашему запросу ничего не найдено. Попробуйте изменить фильтр или поиск.</p>
+            <div class="catalog-more"><button class="button button-secondary" id="showMore" type="button" hidden>Показать ещё</button></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <aside class="basket-panel" id="basketPanel" aria-label="Ваша заявка" aria-hidden="true">
+      <div class="basket-head">
+        <div><p class="eyebrow">ВАША ЗАЯВКА</p><h2>Расчёт заказа</h2></div>
+        <button class="icon-button" id="closeBasket" type="button" aria-label="Закрыть">×</button>
+      </div>
+      <div class="basket-items" id="basketItems"></div>
+      <div class="basket-empty" id="basketEmpty">
+        <strong>В заявке пока пусто</strong>
+        <p>Добавьте нужные позиции из каталога — расчёт появится здесь.</p>
+      </div>
+      <div class="basket-summary" id="basketSummary" hidden>
+        <div><span>По прайсу</span><strong id="priceTotal">0 ₸</strong></div>
+        <div class="offer-total"><span>По вашей цене</span><strong id="offerTotal">0 ₸</strong></div>
+        <p class="summary-note">Предложенная цена не является оплатой. Окончательную стоимость подтвердит продавец.</p>
+        <button class="button button-primary button-wide" id="confirmOrderButton" type="button">Подтвердить заказ по прайсу</button>
+        <button class="button button-secondary button-wide basket-offer-button" id="checkoutButton" type="button">Предложить свою цену</button>
+      </div>
+    </aside>
+    <button class="floating-cart" id="floatingCart" type="button" hidden aria-label="Открыть корзину">
+      <span class="floating-cart-icon">Корзина <b id="floatingCartCount">0</b></span>
+      <span class="floating-cart-info"><strong id="floatingCartItems">0 товаров</strong><small id="floatingCartTotal">0 ₸</small></span>
+      <span class="floating-cart-arrow">Открыть →</span>
+    </button>
+    <div class="overlay" id="overlay" hidden></div>
+
+    <dialog class="modal" id="requestModal" aria-labelledby="requestTitle">
+      <form method="dialog" id="requestForm">
+        <button class="icon-button modal-close" id="closeRequestModal" type="button" aria-label="Закрыть">×</button>
+        <p class="eyebrow" id="requestEyebrow">ОФОРМЛЕНИЕ ЗАЯВКИ</p>
+        <h2 id="requestTitle">Куда отправить ответ?</h2>
+        <p class="modal-copy">Продавец увидит список материалов, количество, прайсовую и предложенную вами цену.</p>
+        <label>Ваше имя<input id="customerName" required maxlength="60" placeholder="Например, Арман" /></label>
+        <label>Телефон для ответа<input id="customerPhone" required inputmode="tel" maxlength="25" placeholder="+7 7XX XXX XX XX" /></label>
+        <label>Комментарий <span class="optional">необязательно</span><textarea id="customerComment" rows="3" maxlength="300" placeholder="Адрес доставки, срок, способ связи…"></textarea></label>
+        <button class="button button-primary button-wide" id="requestSubmitButton" type="submit">Сформировать сообщение в WhatsApp</button>
+        <p class="modal-footnote">Мессенджер откроется в новой вкладке. Отправьте сообщение, чтобы продавец получил запрос.</p>
+      </form>
+    </dialog>
+
+    <dialog class="modal seller-modal" id="sellerModal" aria-labelledby="sellerTitle">
+      <div class="seller-login" id="sellerLogin">
+        <button class="icon-button modal-close" id="closeSellerLogin" type="button" aria-label="Закрыть">×</button>
+        <p class="eyebrow">РЕЖИМ ПРОДАВЦА</p>
+        <h2 id="sellerTitle">Управление ценами</h2>
+        <p class="modal-copy">Демонстрационный вход: введите код <strong>2026</strong>. Перед публикацией замените его на безопасную авторизацию.</p>
+        <label>Код доступа<input id="sellerPin" type="password" inputmode="numeric" maxlength="8" placeholder="Код доступа" /></label>
+        <p class="form-error" id="sellerPinError" hidden>Неверный код. Проверьте и повторите.</p>
+        <button class="button button-primary button-wide" id="sellerLoginButton" type="button">Войти в кабинет</button>
+      </div>
+      <div class="seller-dashboard" id="sellerDashboard" hidden>
+        <div class="seller-dashboard-head">
+          <div><p class="eyebrow">РЕЖИМ ПРОДАВЦА</p><h2>Цены и настройки</h2></div>
+          <button class="icon-button" id="closeSellerDashboard" type="button" aria-label="Закрыть">×</button>
+        </div>
+        <div class="notice">Изменения сохраняются только в этом браузере для демонстрации. Для общего доступа клиентов после публикации подключите защищённую базу данных.</div>
+        <section class="seller-settings">
+          <h3>WhatsApp продавца</h3>
+          <label>Номер, куда придут заявки<input id="sellerWhatsapp" inputmode="tel" placeholder="77000000000" /></label>
+          <button class="button button-secondary" id="saveWhatsapp" type="button">Сохранить номер</button>
+        </section>
+        <section>
+          <div class="seller-table-head"><div><h3>Прайс</h3><p>Введите цену за единицу и сохраните.</p></div><button class="button button-primary" id="savePrices" type="button">Сохранить цены</button></div>
+          <label class="seller-search" for="sellerProductSearch">Найти товар в прайсе<input id="sellerProductSearch" type="search" placeholder="Название или код" /></label>
+          <div class="seller-price-list" id="sellerPriceList"></div>
+        </section>
+        <section class="reply-section">
+          <h3>Ответ клиенту по заявке</h3>
+          <p>Вставьте номер клиента из полученной заявки, выберите решение и при необходимости укажите новую цену. WhatsApp откроет готовое сообщение.</p>
+          <div class="reply-grid">
+            <label>WhatsApp клиента<input id="replyCustomerPhone" inputmode="tel" placeholder="77001234567" /></label>
+            <label>Решение<select id="replyDecision"><option value="accepted">Принять цену клиента</option><option value="revised">Предложить другую цену</option><option value="rejected">Отклонить предложение</option></select></label>
+            <label>Товар или список товаров<textarea id="replyProducts" rows="3" placeholder="Например: XPS Carbon Eco 1180 × 580 × 50 мм, 10 упак."></textarea></label>
+            <label>Итоговая цена, ₸ <span class="optional">для новой цены</span><input id="replyPrice" inputmode="decimal" placeholder="Например, 117000" /></label>
+            <label>Комментарий <span class="optional">необязательно</span><textarea id="replyComment" rows="2" placeholder="Срок, наличие, доставка…"></textarea></label>
+          </div>
+          <button class="button button-primary" id="sendSellerReply" type="button">Сформировать ответ клиенту в WhatsApp</button>
+        </section>
+        <section class="import-section">
+          <h3>Загрузка своего каталога</h3>
+          <p>Загрузите JSON или CSV со столбцами <code>name</code>, <code>category</code>, <code>price</code>, <code>unit</code>, <code>status</code>. Это подходит для тысяч товаров.</p>
+          <div class="import-actions"><label class="file-button">Выбрать файл<input id="catalogFile" type="file" accept=".json,.csv,application/json,text/csv" /></label><button class="button button-quiet" id="downloadTemplate" type="button">Скачать шаблон CSV</button></div>
+          <textarea id="catalogImport" rows="4" placeholder='Или вставьте JSON: [{"name":"Штукатурка","category":"Сухие смеси","price":3200,"unit":"мешок","status":"В наличии"}]'></textarea>
+          <button class="button button-secondary" id="importCatalog" type="button">Проверить и заменить каталог</button>
+        </section>
+      </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+    <script src="app.js"></script>
+  </body>
+</html>

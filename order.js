@@ -2,39 +2,14 @@ const q = (selector) => document.querySelector(selector);
 const money = (value) => new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(Math.round(Number(value) || 0)) + " ₸";
 const escapeHTML = (value) => String(value ?? "").replace(/[&<>'"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[char]));
 
-function decodeOrder(value) {
-  try {
-    const binary = atob(value.replace(/-/g, "+").replace(/_/g, "/"));
-    const encoded = [...binary].map(char => "%" + char.charCodeAt(0).toString(16).padStart(2, "0")).join("");
-    return JSON.parse(decodeURIComponent(encoded));
-  } catch { return null; }
-}
-
-function encodeOrder(order) {
-  const binary = unescape(encodeURIComponent(JSON.stringify(order)));
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-
-function buildLink(nextOrder, view) {
-  const url = new URL("order.html", window.location.href);
-  url.searchParams.set("order", encodeOrder(nextOrder));
-  url.searchParams.set("view", view);
-  return url.toString();
-}
-
+const id = new URLSearchParams(location.search).get("id");
+const buyerToken = new URLSearchParams(location.hash.slice(1)).get("token");
+const view = buyerToken ? "client" : "seller";
 function cleanPhone(value) { return String(value || "").replace(/\D/g, ""); }
 function latest(order) { return Array.isArray(order.history) && order.history.length ? order.history[order.history.length - 1] : null; }
 function listedTotal(order) { return order.items.reduce((sum, item) => sum + Number(item.listedPrice || 0) * Number(item.quantity || 0), 0); }
 function offerTotal(order) { return order.items.reduce((sum, item) => sum + Number(item.offerPrice || item.listedPrice || 0) * Number(item.quantity || 0), 0); }
 function currentTotal(order) { const entry = latest(order); return Number(entry?.amount ?? order.initialAmount ?? offerTotal(order)); }
-
-function addHistory(order, entry) {
-  return { ...order, history: [...(order.history || []), { at: new Date().toISOString(), ...entry }] };
-}
-
-function openWhatsApp(phone, message) {
-  window.open(`https://wa.me/${cleanPhone(phone)}?text=${encodeURIComponent(message)}`, "_blank", "noopener");
-}
 
 function historyText(order) {
   return (order.history || []).map(entry => {
@@ -62,6 +37,11 @@ function renderActions(order, view) {
     return;
   }
 
+  const nextActor = order.history.length % 2 ? "client" : "seller";
+  if (nextActor !== view) {
+    q("#orderActions").innerHTML = `<h2>Ожидание ответа</h2><ul class="order-history">${historyText(order)}</ul>`;
+    return;
+  }
   const roleTitle = isSeller ? "Решение продавца" : "Ваше решение";
   const defaultCopy = isSeller
     ? "Проверьте сумму и выберите действие. Клиенту придёт ссылка с вашим ответом."
@@ -93,33 +73,36 @@ function renderActions(order, view) {
     sendDecision("revised", amount, q("#revisionComment").value.trim());
   });
 
-  function sendDecision(action, amount = currentTotal(order), comment = "") {
-    const next = addHistory(order, { by: isSeller ? "seller" : "client", action, amount, comment });
-    const nextView = isSeller ? "client" : "seller";
-    const link = buildLink(next, nextView);
-    const prefix = baseMessage(next, latest(next));
-    const prompt = action === "accepted"
-      ? "Заказ принят. Откройте карточку, чтобы подтвердить детали."
-      : action === "rejected"
-        ? "Предложение отклонено. В карточке можно предложить новую цену."
-        : "Предложена новая цена. Откройте карточку, чтобы принять, отклонить или изменить её.";
-    openWhatsApp(oppositePhone, `${prefix}\n\n${prompt}\n\nКарточка заявки:\n${link}`);
-    q("#orderActions").insertAdjacentHTML("afterbegin", `<p class="action-result">Сообщение подготовлено. Проверьте его и отправьте в WhatsApp.</p>`);
+  async function sendDecision(action, amount = currentTotal(order), comment = "") {
+    const actions = q("#orderActions");
+    actions.querySelectorAll("button").forEach(button => { button.disabled = true; });
+    try {
+      const next = await databaseCall("decide", {
+        p_id: id, p_token: buyerToken, p_version: order.history.length,
+        p_action: action, p_amount: amount, p_comment: comment
+      });
+      const link = orderLink(id, isSeller ? next.buyerToken : null);
+      const prefix = baseMessage(next, latest(next));
+      const message = `${prefix}\n\nКарточка заявки:\n${link}`;
+      renderOrder(next);
+      const send = document.createElement("a");
+      send.className = "button button-primary button-wide";
+      send.textContent = "Отправить ответ в WhatsApp";
+      send.href = `https://wa.me/${cleanPhone(oppositePhone)}?text=${encodeURIComponent(message)}`;
+      send.target = "_blank";
+      send.rel = "noopener noreferrer";
+      q("#orderActions").prepend(send);
+    } catch (error) {
+      const status = document.createElement("p");
+      status.setAttribute("role", "status");
+      status.textContent = `${error.message} Обновите карточку перед повтором.`;
+      actions.prepend(status);
+      actions.querySelectorAll("button").forEach(button => { button.disabled = false; });
+    }
   }
 }
 
-function renderOrder() {
-  const params = new URLSearchParams(window.location.search);
-  const order = decodeOrder(params.get("order") || "");
-  const view = params.get("view") === "client" ? "client" : "seller";
-  if (!order || !Array.isArray(order.items) || !order.items.length) {
-    q("#orderTitle").textContent = "Заявка не найдена";
-    q("#orderLead").textContent = "Откройте ссылку из сообщения WhatsApp или вернитесь в каталог.";
-    q("#orderStatus").textContent = "Нет данных";
-    q("#orderNotice").hidden = false;
-    q("#orderNotice").textContent = "В ссылке нет корректных данных заявки.";
-    return;
-  }
+function renderOrder(order) {
   const last = latest(order);
   const isSeller = view === "seller";
   q("#orderEyebrow").textContent = isSeller ? "ЗАЯВКА ДЛЯ ПРОДАВЦА" : "ОТВЕТ ПО ЗАЯВКЕ";
@@ -137,4 +120,25 @@ function renderOrder() {
   renderActions(order, view);
 }
 
-renderOrder();
+async function loadOrder() {
+  const notice = q("#orderNotice");
+  try {
+    if (!id) throw new Error("Для старой заявки запросите новую ссылку у продавца.");
+    const order = await databaseCall("read_order", { p_id: id, p_token: buyerToken });
+    if (!order) throw new Error("Ссылка недействительна или её срок истёк.");
+    renderOrder(order);
+  } catch (error) {
+    q("#orderTitle").textContent = "Заявка недоступна";
+    q("#orderStatus").textContent = "Нет доступа";
+    notice.hidden = false;
+    notice.textContent = error.message;
+    if (!buyerToken && id) {
+      const link = document.createElement("a");
+      link.href = "./";
+      link.textContent = " Войдите в кабинет продавца и откройте заявку снова.";
+      notice.append(link);
+    }
+  }
+}
+
+loadOrder();

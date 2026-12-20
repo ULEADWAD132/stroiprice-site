@@ -71,17 +71,14 @@ const getSaved = (key, fallback) => {
 };
 const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 
-const CATALOG_VERSION = "december-price-2026-full";
-// Номер продавца задан для готовой витрины. В кабинете его можно заменить.
 const DEFAULT_SELLER_PHONE = "77787787737";
-const catalogIsCurrent = getSaved("stroiprice-catalog-version", "") === CATALOG_VERSION;
-let catalog = catalogIsCurrent ? getSaved("stroiprice-catalog", clone(SOURCE_CATALOG)) : clone(SOURCE_CATALOG);
+let catalog = clone(SOURCE_CATALOG);
 let basket = getSaved("stroiprice-basket", []);
 let selectedCategories = new Set();
 let favorites = new Set(getSaved("stroiprice-favorites", []));
 let showOnlyFavorites = false;
 let visibleLimit = 12;
-let sellerPhone = getSaved("stroiprice-whatsapp", DEFAULT_SELLER_PHONE) || DEFAULT_SELLER_PHONE;
+let sellerPhone = DEFAULT_SELLER_PHONE;
 let requestMode = "offer";
 
 const el = (selector) => document.querySelector(selector);
@@ -99,8 +96,6 @@ function flash(message) {
 }
 
 function persist() {
-  save("stroiprice-catalog", catalog);
-  save("stroiprice-catalog-version", CATALOG_VERSION);
   save("stroiprice-basket", basket);
   save("stroiprice-favorites", [...favorites]);
 }
@@ -127,7 +122,7 @@ function renderFilters() {
     if (!result[item.group]) result[item.group] = [];
     result[item.group].push(item.name);
     return result;
-  }, {});
+  }, Object.create(null));
   categoryFilters.innerHTML = `<button class="all-categories ${selectedCategories.size === 0 ? "active" : ""}" type="button" id="allCategories">Все товары <span>${catalog.length}</span></button>${Object.entries(groups).map(([group, names]) => `
     <div class="category-group"><p class="category-group-title">${escapeHTML(group)}</p>${names.map(category => {
       const count = catalog.filter(item => item.category === category).length;
@@ -156,13 +151,13 @@ function renderProducts() {
   el("#catalogMeta").textContent = `Показано: ${shown.length} из ${visible.length} · всего в прайсе ${catalog.length}${sourceDate ? ` · прайс от ${sourceDate}` : ""}`;
   productsGrid.innerHTML = shown.map(item => `
     <article class="product-card">
-      <div class="product-topline"><span>Код ${escapeHTML(item.code || "—")}</span><span class="product-actions"><span class="status ${item.status === "В наличии" ? "" : "order"}">${escapeHTML(item.status || "Под заказ")}</span><button class="favorite-button ${favorites.has(item.id) ? "active" : ""}" type="button" data-favorite="${item.id}" aria-label="${favorites.has(item.id) ? "Убрать из избранного" : "Добавить в избранное"}" aria-pressed="${favorites.has(item.id)}">${favorites.has(item.id) ? "★" : "☆"}</button></span></div>
+      <div class="product-topline"><span>Код ${escapeHTML(item.code || "—")}</span><span class="product-actions"><span class="status ${item.status === "В наличии" ? "" : "order"}">${escapeHTML(item.status || "Под заказ")}</span><button class="favorite-button ${favorites.has(item.id) ? "active" : ""}" type="button" data-favorite="${escapeHTML(item.id)}" aria-label="${favorites.has(item.id) ? "Убрать из избранного" : "Добавить в избранное"}" aria-pressed="${favorites.has(item.id)}">${favorites.has(item.id) ? "★" : "☆"}</button></span></div>
       <p class="product-category">${escapeHTML(item.category)}</p>
       <h3>${escapeHTML(item.name)}</h3>
       <p class="product-spec">${escapeHTML(item.spec || "Характеристика уточняется")}</p>
       <div class="product-bottom">
         <div><span class="price-label">Цена</span><p class="price">${formatMoney(item.price)}</p><span class="unit">за ${escapeHTML(item.unit || "ед.")}</span></div>
-        <button class="add-button" type="button" data-add="${item.id}">В заявку</button>
+        <button class="add-button" type="button" data-add="${escapeHTML(item.id)}">В заявку</button>
       </div>
     </article>`).join("");
   el("#emptyState").hidden = visible.length !== 0;
@@ -225,11 +220,11 @@ function renderBasket() {
   el("#basketItems").innerHTML = basket.map(line => {
     const product = getLineProduct(line);
     return `<article class="basket-item">
-      <div class="basket-item-head"><p class="basket-item-name">${escapeHTML(product.name)}</p><button class="delete-item" type="button" data-remove="${product.id}">Удалить</button></div>
+      <div class="basket-item-head"><p class="basket-item-name">${escapeHTML(product.name)}</p><button class="delete-item" type="button" data-remove="${escapeHTML(product.id)}">Удалить</button></div>
       <p class="basket-base-price">Прайс: ${formatMoney(product.price)} за ${escapeHTML(product.unit)}</p>
       <div class="item-controls">
-        <div class="quantity-control" aria-label="Количество"><button type="button" data-step="-1" data-id="${product.id}" aria-label="Уменьшить">−</button><input data-quantity="${product.id}" value="${line.quantity}" inputmode="numeric" aria-label="Количество ${escapeHTML(product.name)}" /><button type="button" data-step="1" data-id="${product.id}" aria-label="Увеличить">+</button></div>
-        <div class="offer-price"><label for="offer-${product.id}">Ваша цена за ${escapeHTML(product.unit)}</label><input id="offer-${product.id}" data-offer="${product.id}" value="${line.offerPrice}" inputmode="decimal" aria-label="Ваша цена" /></div>
+        <div class="quantity-control" aria-label="Количество"><button type="button" data-step="-1" data-id="${escapeHTML(product.id)}" aria-label="Уменьшить">−</button><input data-quantity="${escapeHTML(product.id)}" value="${Number(line.quantity)}" inputmode="numeric" aria-label="Количество ${escapeHTML(product.name)}" /><button type="button" data-step="1" data-id="${escapeHTML(product.id)}" aria-label="Увеличить">+</button></div>
+        <div class="offer-price"><label for="offer-${escapeHTML(product.id)}">Ваша цена за ${escapeHTML(product.unit)}</label><input id="offer-${escapeHTML(product.id)}" data-offer="${escapeHTML(product.id)}" value="${Number(line.offerPrice)}" inputmode="decimal" aria-label="Ваша цена" /></div>
       </div>
       <div class="item-subtotal">Ваше предложение: ${formatMoney(line.offerPrice * line.quantity)}</div>
     </article>`;
@@ -269,7 +264,7 @@ function renderSellerPrices() {
   const query = el("#sellerProductSearch").value.trim().toLocaleLowerCase("ru");
   const matches = catalog.filter(item => !query || `${item.name} ${item.code} ${item.category}`.toLocaleLowerCase("ru").includes(query));
   const shown = matches.slice(0, 100);
-  el("#sellerPriceList").innerHTML = `${matches.length > 100 ? `<p class="seller-list-note">Показаны первые 100 из ${matches.length}; сузьте поиск.</p>` : ""}${shown.map(item => `<label class="seller-price-row"><span><strong>${escapeHTML(item.name)}</strong><span>${escapeHTML(item.category)} · ${escapeHTML(item.unit)}</span></span><input data-seller-price="${item.id}" type="number" min="0" step="1" value="${item.price}" aria-label="Цена для ${escapeHTML(item.name)}" /></label>`).join("")}`;
+  el("#sellerPriceList").innerHTML = `${matches.length > 100 ? `<p class="seller-list-note">Показаны первые 100 из ${matches.length}; сузьте поиск.</p>` : ""}${shown.map(item => `<label class="seller-price-row"><span><strong>${escapeHTML(item.name)}</strong><span>${escapeHTML(item.category)} · ${escapeHTML(item.unit)}</span></span><input data-seller-price="${escapeHTML(item.id)}" type="number" min="0" step="1" value="${item.price}" aria-label="Цена для ${escapeHTML(item.name)}" /></label>`).join("")}`;
 }
 
 function renderAll() { renderFilters(); renderProducts(); renderBasket(); renderSellerPrices(); renderFavoritesButton(); }
@@ -295,31 +290,65 @@ el("#showMore").addEventListener("click", () => { visibleLimit += 12; renderProd
 el("#favoritesButton").addEventListener("click", () => { showOnlyFavorites = !showOnlyFavorites; visibleLimit = 12; renderProducts(); renderFavoritesButton(); });
 
 const sellerModal = el("#sellerModal");
-el("#sellerModeButton").addEventListener("click", () => { sellerModal.showModal(); el("#sellerPin").focus(); });
+el("#sellerModeButton").addEventListener("click", async () => {
+  sellerModal.showModal();
+  try {
+    if (!await databaseCall("is_seller")) return;
+    el("#sellerLogin").hidden = true;
+    el("#sellerDashboard").hidden = false;
+    el("#sellerWhatsapp").value = sellerPhone;
+    renderSellerPrices();
+  } catch {
+    el("#sellerEmail").focus();
+  }
+});
 el("#closeSellerLogin").addEventListener("click", () => sellerModal.close());
 el("#closeSellerDashboard").addEventListener("click", () => sellerModal.close());
-el("#sellerLoginButton").addEventListener("click", () => {
-  const valid = el("#sellerPin").value === "2026";
-  el("#sellerPinError").hidden = valid;
-  if (!valid) return;
-  el("#sellerLogin").hidden = true;
-  el("#sellerDashboard").hidden = false;
-  el("#sellerWhatsapp").value = sellerPhone;
-  renderSellerPrices();
+el("#sellerLoginButton").addEventListener("click", async () => {
+  const input = el("#sellerEmail");
+  if (!input.value || !input.reportValidity()) return;
+  const button = el("#sellerLoginButton");
+  const message = el("#sellerLoginMessage");
+  button.disabled = true;
+  message.hidden = false;
+  try {
+    await requestSellerLogin(input.value.trim());
+    message.textContent = "Проверьте почту и откройте ссылку. Затем снова откройте кабинет продавца.";
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
 });
-sellerModal.addEventListener("close", () => { el("#sellerLogin").hidden = false; el("#sellerDashboard").hidden = true; el("#sellerPin").value = ""; el("#sellerPinError").hidden = true; });
-el("#saveWhatsapp").addEventListener("click", () => {
-  sellerPhone = el("#sellerWhatsapp").value.replace(/\D/g, "") || DEFAULT_SELLER_PHONE;
-  save("stroiprice-whatsapp", sellerPhone);
-  el("#sellerWhatsapp").value = sellerPhone;
-  flash("Номер WhatsApp сохранён");
+sellerModal.addEventListener("close", () => {
+  el("#sellerLogin").hidden = false;
+  el("#sellerDashboard").hidden = true;
+  el("#sellerLoginMessage").hidden = true;
 });
-el("#savePrices").addEventListener("click", () => {
-  el("#sellerPriceList").querySelectorAll("[data-seller-price]").forEach(input => {
-    const item = catalog.find(product => product.id === input.dataset.sellerPrice);
-    item.price = Math.max(0, Math.round(Number(input.value) || 0));
-  });
-  persist(); renderAll(); flash("Цены сохранены");
+el("#sellerLogout").addEventListener("click", async () => {
+  const { error } = await database.auth.signOut({ scope: "local" });
+  if (error) { flash("Не удалось выйти."); return; }
+  sellerModal.close();
+});
+el("#saveWhatsapp").addEventListener("click", async () => {
+  const phone = el("#sellerWhatsapp").value.replace(/\D/g, "");
+  if (!/^[0-9]{8,15}$/.test(phone)) { flash("Проверьте номер WhatsApp."); return; }
+  try {
+    await databaseCall("save_catalog", { p_items: null, p_phone: phone });
+    sellerPhone = phone;
+    flash("Номер WhatsApp сохранён");
+  } catch (error) { flash(error.message); }
+});
+el("#savePrices").addEventListener("click", async () => {
+  const prices = new Map([...el("#sellerPriceList").querySelectorAll("[data-seller-price]")]
+    .map(input => [input.dataset.sellerPrice, Math.max(0, Math.round(Number(input.value) || 0))]));
+  const updated = catalog.map(item => prices.has(item.id) ? { ...item, price: prices.get(item.id) } : item);
+  try {
+    await databaseCall("save_catalog", { p_items: updated, p_phone: null });
+    catalog = updated;
+    renderAll();
+    flash("Цены сохранены");
+  } catch (error) { flash(error.message); }
 });
 el("#sellerProductSearch").addEventListener("input", renderSellerPrices);
 function parseCsv(text) {
@@ -368,8 +397,10 @@ function normalizeImportedCatalog(raw) {
   });
 }
 
-function replaceCatalog(raw) {
-  catalog = normalizeImportedCatalog(raw);
+async function replaceCatalog(raw) {
+  const updated = normalizeImportedCatalog(raw);
+  await databaseCall("save_catalog", { p_items: updated, p_phone: null });
+  catalog = updated;
   basket = [];
   selectedCategories.clear();
   visibleLimit = 12;
@@ -379,11 +410,11 @@ function replaceCatalog(raw) {
   flash(`Каталог из ${catalog.length} товаров загружен и готов к проверке`);
 }
 
-el("#importCatalog").addEventListener("click", () => {
+el("#importCatalog").addEventListener("click", async () => {
   try {
     const source = el("#catalogImport").value.trim();
     if (!source) throw new Error("Вставьте JSON или выберите файл CSV/JSON.");
-    replaceCatalog(source.startsWith("[") ? JSON.parse(source) : parseCsv(source));
+    await replaceCatalog(source.startsWith("[") ? JSON.parse(source) : parseCsv(source));
   } catch (error) { flash(`Не удалось загрузить: ${error.message}`); }
 });
 
@@ -393,7 +424,7 @@ el("#catalogFile").addEventListener("change", async event => {
   try {
     const text = await file.text();
     const raw = file.name.toLocaleLowerCase("ru").endsWith(".json") ? JSON.parse(text) : parseCsv(text);
-    replaceCatalog(raw);
+    await replaceCatalog(raw);
   } catch (error) { flash(`Не удалось загрузить файл: ${error.message}`); }
   event.target.value = "";
 });
@@ -415,26 +446,15 @@ function openRequestModal(mode) {
   el("#requestModal").showModal();
 }
 
-function encodeOrderForLink(order) {
-  const binary = unescape(encodeURIComponent(JSON.stringify(order)));
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-
-function orderPageLink(order, view) {
-  const link = new URL("order.html", window.location.href);
-  link.searchParams.set("order", encodeOrderForLink(order));
-  link.searchParams.set("view", view);
-  return link.toString();
-}
-
 el("#confirmOrderButton").addEventListener("click", () => openRequestModal("confirmed"));
 el("#checkoutButton").addEventListener("click", () => openRequestModal("offer"));
 el("#closeRequestModal").addEventListener("click", () => el("#requestModal").close());
-el("#requestForm").addEventListener("submit", event => {
+el("#requestForm").addEventListener("submit", async event => {
   event.preventDefault();
   const name = el("#customerName").value.trim();
   const phone = el("#customerPhone").value.trim();
-  if (!name || !phone) return;
+  if (!name || !/^[0-9]{8,15}$/.test(phone.replace(/\D/g, ""))) { flash("Проверьте имя и телефон."); return; }
+  if (el("#requestSubmitButton").disabled) return;
   if (!sellerPhone || sellerPhone.length < 8) { flash("Продавец ещё не настроил номер WhatsApp. Уточните номер и повторите."); return; }
   const totals = basketTotals();
   const confirmed = requestMode === "confirmed";
@@ -445,29 +465,41 @@ el("#requestForm").addEventListener("submit", event => {
   }).join("\n\n");
   const comment = el("#customerComment").value.trim();
   const order = {
-    id: `SP-${Date.now().toString().slice(-7)}`,
-    createdAt: new Date().toISOString(),
-    sellerPhone,
     customerName: name,
     customerPhone: phone.replace(/\D/g, ""),
     comment,
     initialMode: confirmed ? "confirmed" : "offer",
     initialAmount: confirmed ? totals.price : totals.offer,
-    history: [],
     items: basket.map(line => {
       const product = getLineProduct(line);
       return { name: product.name, unit: product.unit, quantity: line.quantity, listedPrice: product.price, offerPrice: line.offerPrice };
     })
   };
-  const sellerOrderLink = orderPageLink(order, "seller");
+  const button = el("#requestSubmitButton");
+  button.disabled = true;
+  let orderId;
+  try {
+    orderId = await databaseCall("create_order", { p_order: order });
+  } catch (error) {
+    flash(error.message);
+    return;
+  } finally {
+    button.disabled = false;
+  }
+  const sellerOrderLink = orderLink(orderId);
   const result = confirmed
     ? `Подтверждаю заказ по опубликованному прайсу. Откройте карточку заявки и выберите решение.`
     : `Прошу рассмотреть мою цену. Откройте карточку: там можно принять, отклонить или предложить другую цену.`;
   const offerTotal = confirmed ? "" : `\nИтого по моему предложению: ${formatMoney(totals.offer)}`;
   const message = `Заявка с сайта СтройПрайс\n\nКлиент: ${name}\nТелефон: ${phone}${comment ? `\nКомментарий: ${comment}` : ""}\n\n${lines}\n\nИтого по прайсу: ${formatMoney(totals.price)}${offerTotal}\n\n${result}\n\nКарточка заявки:\n${sellerOrderLink}`;
-  window.open(`https://wa.me/${sellerPhone}?text=${encodeURIComponent(message)}`, "_blank", "noopener");
-  el("#requestModal").close();
-  flash("Сообщение сформировано. Проверьте и отправьте его в WhatsApp.");
+  const send = document.createElement("a");
+  send.className = "button button-primary button-wide";
+  send.textContent = "Открыть WhatsApp и отправить";
+  send.href = `https://wa.me/${sellerPhone}?text=${encodeURIComponent(message)}`;
+  send.target = "_blank";
+  send.rel = "noopener noreferrer";
+  button.replaceWith(send);
+  el("#requestModal").addEventListener("close", () => send.replaceWith(button), { once: true });
 });
 
 function syncReplyDecision() {
@@ -508,3 +540,10 @@ el("#sendSellerReply").addEventListener("click", () => {
 
 syncReplyDecision();
 renderAll();
+
+databaseCall("catalog").then(settings => {
+  if (!settings) return;
+  if (Array.isArray(settings.items)) catalog = settings.items;
+  if (settings.phone) sellerPhone = settings.phone;
+  renderAll();
+}).catch(() => flash("Общие настройки временно недоступны."));

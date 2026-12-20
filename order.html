@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Карточка заявки СтройПрайс" />
+    <title>Заявка — СтройПрайс</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="order-page">
+    <header class="site-header">
+      <a class="brand" href="index.html" aria-label="Вернуться в каталог СтройПрайс"><span class="brand-mark">СП</span><span>СТРОЙ<span>ПРАЙС</span></span></a>
+      <a class="button button-quiet" href="index.html">К каталогу</a>
+    </header>
+
+    <main class="order-main">
+      <p class="eyebrow" id="orderEyebrow">ЗАЯВКА</p>
+      <div class="order-heading">
+        <div><h1 id="orderTitle">Проверяем заявку</h1><p id="orderLead" class="order-lead"></p></div>
+        <span class="order-status" id="orderStatus">Ожидание</span>
+      </div>
+
+      <div class="order-notice" id="orderNotice" hidden></div>
+      <section class="order-layout" id="orderContent" hidden>
+        <div class="order-card">
+          <h2>Состав заявки</h2>
+          <div id="orderItems" class="order-items"></div>
+          <div class="order-total-grid">
+            <div><span>Сумма по прайсу</span><strong id="listedTotal">0 ₸</strong></div>
+            <div><span id="negotiatedLabel">Предложенная сумма</span><strong id="negotiatedTotal">0 ₸</strong></div>
+          </div>
+          <p class="order-comment" id="orderComment" hidden></p>
+        </div>
+        <aside class="order-card order-action-card" id="orderActions"></aside>
+      </section>
+    </main>
+
+    <script src="order.js"></script>
+  </body>
+</html>

@@ -423,6 +423,18 @@ function openRequestModal(mode) {
   el("#requestModal").showModal();
 }
 
+function encodeOrderForLink(order) {
+  const binary = unescape(encodeURIComponent(JSON.stringify(order)));
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function orderPageLink(order, view) {
+  const link = new URL("order.html", window.location.href);
+  link.searchParams.set("order", encodeOrderForLink(order));
+  link.searchParams.set("view", view);
+  return link.toString();
+}
+
 el("#confirmOrderButton").addEventListener("click", () => openRequestModal("confirmed"));
 el("#checkoutButton").addEventListener("click", () => openRequestModal("offer"));
 el("#closeRequestModal").addEventListener("click", () => el("#requestModal").close());
@@ -440,11 +452,27 @@ el("#requestForm").addEventListener("submit", event => {
     return `${index + 1}. ${product.name}\n   Количество: ${line.quantity} ${product.unit}\n   Прайс: ${formatMoney(product.price)} / ${product.unit}${offerLine}`;
   }).join("\n\n");
   const comment = el("#customerComment").value.trim();
+  const order = {
+    id: `SP-${Date.now().toString().slice(-7)}`,
+    createdAt: new Date().toISOString(),
+    sellerPhone,
+    customerName: name,
+    customerPhone: phone.replace(/\D/g, ""),
+    comment,
+    initialMode: confirmed ? "confirmed" : "offer",
+    initialAmount: confirmed ? totals.price : totals.offer,
+    history: [],
+    items: basket.map(line => {
+      const product = getLineProduct(line);
+      return { name: product.name, unit: product.unit, quantity: line.quantity, listedPrice: product.price, offerPrice: line.offerPrice };
+    })
+  };
+  const sellerOrderLink = orderPageLink(order, "seller");
   const result = confirmed
-    ? `Подтверждаю заказ по опубликованному прайсу. Прошу подтвердить наличие и итог.`
-    : `Прошу рассмотреть мою цену. Можно подтвердить, отклонить или предложить другую цену.`;
+    ? `Подтверждаю заказ по опубликованному прайсу. Откройте карточку заявки и выберите решение.`
+    : `Прошу рассмотреть мою цену. Откройте карточку: там можно принять, отклонить или предложить другую цену.`;
   const offerTotal = confirmed ? "" : `\nИтого по моему предложению: ${formatMoney(totals.offer)}`;
-  const message = `Заявка с сайта СтройПрайс\n\nКлиент: ${name}\nТелефон: ${phone}${comment ? `\nКомментарий: ${comment}` : ""}\n\n${lines}\n\nИтого по прайсу: ${formatMoney(totals.price)}${offerTotal}\n\n${result}`;
+  const message = `Заявка с сайта СтройПрайс\n\nКлиент: ${name}\nТелефон: ${phone}${comment ? `\nКомментарий: ${comment}` : ""}\n\n${lines}\n\nИтого по прайсу: ${formatMoney(totals.price)}${offerTotal}\n\n${result}\n\nКарточка заявки:\n${sellerOrderLink}`;
   window.open(`https://wa.me/${sellerPhone}?text=${encodeURIComponent(message)}`, "_blank", "noopener");
   el("#requestModal").close();
   flash("Сообщение сформировано. Проверьте и отправьте его в WhatsApp.");
